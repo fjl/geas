@@ -1,0 +1,10 @@
+;;; This is about printing pc labels.
+
+0x00:
+    push 3
+0x02:
+    jump
+
+0x03:
+    jumpdest
+0x04:
