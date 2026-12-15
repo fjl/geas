@@ -41,6 +41,7 @@ type Op struct {
 	Push, Term, Jump, Unconditional, JumpDest, HasImmediate bool
 }
 
+// stack represents a stack item list in top-to-bottom order.
 type stack = []string
 
 var opm = computeOpsMap()
@@ -358,6 +359,14 @@ var oplist = []*Op{
 	{Name: "LOG2", Code: 0xa2, in: stack{"memOffset", "length", "topic1", "topic2"}},
 	{Name: "LOG3", Code: 0xa3, in: stack{"memOffset", "length", "topic1", "topic2", "topic3"}},
 	{Name: "LOG4", Code: 0xa4, in: stack{"memOffset", "length", "topic1", "topic2", "topic3", "topic4"}},
+
+	// EIP-8141 Frame Transaction
+	{Name: "APPROVE", Code: 0xaa, in: stack{"scope"}},
+	{Name: "TXPARAM", Code: 0xb0, in: stack{"param"}, out: stack{"value"}},
+	{Name: "FRAMEDATALOAD", Code: 0xb1, in: stack{"offset", "frameIndex"}, out: stack{"word"}},
+	{Name: "FRAMEDATACOPY", Code: 0xb2, in: stack{"memOffset", "dataOffset", "length", "frameIndex"}},
+	{Name: "FRAMEPARAM", Code: 0xb3, in: stack{"param", "frameIndex"}, out: stack{"value"}},
+	{Name: "HASCLAIM", Code: 0xb4, in: stack{"verifier", "key", "msg"}, out: stack{"ok"}},
 
 	// TRON-specific opcodes
 	{Name: "CALLTOKEN", Code: 0xd0, in: stack{"gas", "address", "value", "tokenId", "argOffset", "argLength", "returnOffset", "returnLength"}, out: stack{"ok"}},
