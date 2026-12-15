@@ -202,7 +202,7 @@ above could be used like this to copy the bytes into memory:
 Expressions are used as `push` and `#bytes` arguments.
 
 The Geas expression language is intended for simple calculations. Expressions are just
-pure functions that work on values. 
+pure functions that work on values.
 
 All values are arbitrary precision integers. This means Intermediate results in an
 expression can be of any size, and calculations cannot overflow. Negative number values
@@ -291,6 +291,13 @@ not desired, you can use `abs()` to remove leading zeros.
 argument. Use it to ensure the byte length and checksum of addresses are correct.
 
     #define otherContract = address(0x658bdf435d810c91414ec09147daa6db62406379)
+
+`filebytes()`, `hexfilebytes()` read files and return their content as bytes.
+`filebytes` returns the bytes as-is, `hexfilebytes()` decodes the file as hex.
+The input filename is resolved relative to the file where the macro is called,
+i.e. using the same rules as `#include`.
+
+    #bytes filebytes("image.png")
 
 `assemble()` runs the assembler on another file, and returns the bytecode. See further
 down for additional information.
