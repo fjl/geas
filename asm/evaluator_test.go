@@ -17,8 +17,11 @@
 package asm
 
 import (
+	"encoding/hex"
+	"io/fs"
 	"math/big"
 	"testing"
+	"testing/fstest"
 
 	"github.com/fjl/geas/internal/ast"
 	"github.com/fjl/geas/internal/loader"
@@ -106,6 +109,17 @@ var evalIntTests = []evalTest{
 	{expr: `selector("transfer(address,uint256)")`, result: "2835717307"},
 	{expr: `address(0x658bdf435d810c91414ec09147daa6db62406379)`, result: "579727320398773179602058954232328055508812456825"},
 	{expr: `address("0x658bdf435d810c91414ec09147daa6db62406379")`, result: "579727320398773179602058954232328055508812456825"},
+	// file builtins
+	{expr: `filebytes("files/12345.bin")`, result: "0x0102030405"},
+	{expr: `hexfilebytes("files/12345.hex")`, result: "0x0102030405"},
+	{expr: `filebytes("files/empty.bin")`, result: "0"},
+	{expr: `hexfilebytes("files/empty.bin")`, result: "0"},
+	// ensuring filebytes returns bytes
+	{expr: `len(filebytes("files/3lz1.bin"))`, result: "4"},
+	{expr: `bitlen(filebytes("files/3lz1.bin"))`, result: "1"},
+	{expr: `len(filebytes("files/empty.bin"))`, result: "0"},
+	{expr: `bitlen(filebytes("files/empty.bin"))`, result: "0"},
+
 	// deprecated builtins
 	{expr: `bytelen(0)`, result: "0"},
 	{expr: `bytelen(0x00ff)`, result: "1"},
@@ -125,6 +139,8 @@ var evalErrorTests = []evalErrorTest{
 	{expr: `selector("transfer(,,uint256)")`, err: "invalid ABI selector"},
 	{expr: `address(0x658bdf435d810c91414EC09147daa6db62406379)`, err: errAddressChecksum.Error()},
 	{expr: `sha256(0x011)`, err: "odd-length hex in bytes context"},
+	{expr: `filebytes("invalid-file")`, err: "open invalid-file: file does not exist"},
+	{expr: `hexfilebytes("invalid-file")`, err: "open invalid-file: file does not exist"},
 }
 
 var evalTestDoc *ast.Document
@@ -145,8 +161,26 @@ Label3:
 	evalTestDoc = doc
 }
 
+func evaluatorTestFileSystem() fs.FS {
+	return fstest.MapFS{
+		"files/12345.bin": &fstest.MapFile{
+			Data: []byte{1, 2, 3, 4, 5},
+		},
+		"files/12345.hex": &fstest.MapFile{
+			Data: []byte(hex.EncodeToString([]byte{1, 2, 3, 4, 5})),
+		},
+		"files/3lz1.bin": &fstest.MapFile{
+			Data: []byte{0, 0, 0, 1},
+		},
+		"files/empty.bin": &fstest.MapFile{
+			Data: []byte{},
+		},
+	}
+}
+
 func evaluatorForTesting() *evaluator {
 	c := New(nil)
+	c.SetFilesystem(evaluatorTestFileSystem())
 	e := newEvaluator(c, c.macroOverrides)
 	e.registerLabels([]*compilerLabel{
 		{

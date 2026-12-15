@@ -18,15 +18,16 @@ package asm
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math/big"
 	"strings"
 
 	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/fjl/geas/internal/ast"
-	"github.com/fjl/geas/internal/loader"
 	"github.com/fjl/geas/internal/lzint"
 	"golang.org/x/crypto/sha3"
 )
@@ -44,6 +45,8 @@ func init() {
 	builtinMacros["keccak256"] = keccak256Macro
 	builtinMacros["sha256"] = sha256Macro
 	builtinMacros["assemble"] = assembleMacro
+	builtinMacros["filebytes"] = filebytesMacro
+	builtinMacros["hexfilebytes"] = hexfilebytesMacro
 }
 
 type builtinMacroFn func(*evaluator, *evalEnvironment, *ast.MacroCallExpr) (*lzint.Value, error)
@@ -189,15 +192,13 @@ func assembleMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr) 
 	if err := checkArgCount(call, 1); err != nil {
 		return nil, err
 	}
-	filenameBytes, err := e.evalAsBytes(call.Args[0], env)
+	filename, err := filenameArg(call, 0, e, env)
 	if err != nil {
 		return nil, err
 	}
-	filename := string(filenameBytes)
 
 	// Get value from cache.
-	cacheKey := fileNameCacheKey{env.doc, filename}
-	if v := e.cache.assemble[cacheKey]; v != nil {
+	if v := e.cache.assemble[filename]; v != nil {
 		return v, nil
 	}
 
@@ -207,16 +208,54 @@ func assembleMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr) 
 	subc.SetDefaultFork(env.prog.Fork.Name())
 	subc.SetIncludeDepthLimit(e.compiler.loader.MaxIncludeDepth())
 	subc.macroOverrides = e.overrides
-	file, err := loader.ResolveRelative(env.doc.File, string(filename))
-	if err != nil {
-		return nil, err
-	}
-	bytecode := subc.CompileFile(file)
+	bytecode := subc.CompileFile(filename)
 
 	// Propagate errors/warnings from sub-compiler.
 	e.compiler.errors.Add(subc.ErrorsAndWarnings()...)
 
 	v := lzint.FromBytes(bytecode)
-	e.cache.assemble[cacheKey] = v // cache result
+	e.cache.assemble[filename] = v // cache result
 	return v, nil
+}
+
+func filebytesMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr) (*lzint.Value, error) {
+	if err := checkArgCount(call, 1); err != nil {
+		return nil, err
+	}
+	filename, err := filenameArg(call, 0, e, env)
+	if err != nil {
+		return nil, err
+	}
+
+	entry, ok := e.cache.file[filename]
+	if !ok {
+		// No cached entry for this file, resolve it once.
+		content, err := fs.ReadFile(e.compiler.loader.Filesystem(), filename)
+		entry = &fileCacheEntry{err: err}
+		if err == nil {
+			entry.content = lzint.FromBytes(content)
+		}
+		e.cache.file[filename] = entry
+	}
+
+	if entry.err != nil {
+		return nil, entry.err
+	}
+	return entry.content, nil
+}
+
+func hexfilebytesMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr) (*lzint.Value, error) {
+	v, err := filebytesMacro(e, env, call)
+	if err != nil {
+		return nil, err
+	}
+	hexBytes, err := v.Bytes()
+	if err != nil {
+		panic("BUG: builtin filebytes() returned non-bytes result")
+	}
+	dec := make([]byte, hex.DecodedLen(len(hexBytes)))
+	if _, err := hex.Decode(dec, hexBytes); err != nil {
+		return nil, err
+	}
+	return lzint.FromBytes(dec), nil
 }

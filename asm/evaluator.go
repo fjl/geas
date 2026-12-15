@@ -24,6 +24,7 @@ import (
 	"slices"
 
 	"github.com/fjl/geas/internal/ast"
+	"github.com/fjl/geas/internal/loader"
 	"github.com/fjl/geas/internal/lzint"
 )
 
@@ -50,18 +51,22 @@ type evalCache struct {
 
 	// Results of assemble(). These are cached to avoid
 	// spamming warnings/errors.
-	assemble map[fileNameCacheKey]*lzint.Value
+	assemble map[string]*lzint.Value
+
+	// Results of filebytes().
+	file map[string]*fileCacheEntry
 }
 
-type fileNameCacheKey struct {
-	doc      *ast.Document
-	filename string
+type fileCacheEntry struct {
+	content *lzint.Value
+	err     error
 }
 
 func newEvalCache() evalCache {
 	return evalCache{
 		deprecation: make(map[ast.Expr]bool),
-		assemble:    make(map[fileNameCacheKey]*lzint.Value),
+		assemble:    make(map[string]*lzint.Value),
+		file:        make(map[string]*fileCacheEntry),
 	}
 }
 
@@ -369,6 +374,16 @@ func checkArgCount(expr *ast.MacroCallExpr, n int) error {
 		return fmt.Errorf("%w, macro %s takes %d", ecInvalidArgumentCount, expr.Ident, n)
 	}
 	return nil
+}
+
+// filenameArg evaluates the call argument at `index` and resolves it as a filename
+// relative to the call's document.
+func filenameArg(call *ast.MacroCallExpr, index int, e *evaluator, env *evalEnvironment) (string, error) {
+	argBytes, err := e.evalAsBytes(call.Args[index], env)
+	if err != nil {
+		return "", err
+	}
+	return loader.ResolveRelative(env.doc.File, string(argBytes))
 }
 
 func (e *evaluator) enterMacro(m *ast.ExpressionMacroDef) bool {
