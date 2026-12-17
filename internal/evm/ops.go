@@ -368,6 +368,9 @@ var oplist = []*Op{
 	{Name: "FRAMEPARAM", Code: 0xb3, in: stack{"param", "frameIndex"}, out: stack{"value"}},
 	{Name: "HASCLAIM", Code: 0xb4, in: stack{"verifier", "key", "msg"}, out: stack{"ok"}},
 
+	// EIP-7851 Code-Controlled EOA Delegation
+	{Name: "SETSELFDELEGATE", Code: 0xa7, in: stack{"address"}, Term: true},
+
 	// TRON-specific opcodes
 	{Name: "CALLTOKEN", Code: 0xd0, in: stack{"gas", "address", "value", "tokenId", "argOffset", "argLength", "returnOffset", "returnLength"}, out: stack{"ok"}},
 	{Name: "TOKENBALANCE", Code: 0xd1, in: stack{"tokenId", "address"}, out: stack{"balance"}},

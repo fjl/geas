@@ -275,6 +275,7 @@ var forkReg = map[string]*InstructionSetDef{
 			opm["FRAMEDATACOPY"],
 			opm["FRAMEPARAM"],
 			opm["HASCLAIM"],
+			opm["SETSELFDELEGATE"],
 		},
 	},
 
