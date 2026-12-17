@@ -39,7 +39,6 @@ const (
 	ecVariablePushOverflow
 	ecPushWithoutArgument
 	ecUnexpectedArgument
-	ecJumpNeedsLiteralLabel
 	ecJumpToDottedLabel
 	ecJumpToUndefinedLabel
 	ecLabelInBytes
@@ -71,8 +70,6 @@ func (e compilerError) Error() string {
 		return "only JUMP* and PUSH* support immediate arguments"
 	case ecPushWithoutArgument:
 		return "PUSH requires an immediate argument"
-	case ecJumpNeedsLiteralLabel:
-		return "JUMP argument must be literal label"
 	case ecJumpToDottedLabel:
 		return "JUMP to dotted label"
 	case ecJumpToUndefinedLabel:
@@ -120,6 +117,35 @@ func (e *simpleWarning) Error() string {
 
 func (e *simpleWarning) IsWarning() bool {
 	return true
+}
+
+// notedError is an error with an attached note pointing to a related location.
+// The compiler reports the note as a separate entry following the error.
+type notedError struct {
+	err  error
+	note *positionNote
+}
+
+func (e *notedError) Error() string {
+	return e.err.Error()
+}
+
+func (e *notedError) Unwrap() error {
+	return e.err
+}
+
+// positionNote is a note about a source location.
+type positionNote struct {
+	pos ast.Position
+	str string
+}
+
+func (n *positionNote) Error() string {
+	return fmt.Sprintf("%v: note: %s", n.pos, n.str)
+}
+
+func (n *positionNote) Position() ast.Position {
+	return n.pos
 }
 
 // unassignedLabelError signals use of a label that doesn't have a valid PC.

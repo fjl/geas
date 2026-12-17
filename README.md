@@ -144,6 +144,9 @@ above snippet can also be expressed as:
         add                 ; [sum]
         jump @begin         ; [sum]
 
+When an argument is given to jump, it must be a literal label. It can also be a macro
+parameter reference, as long as that parameter ultimately resolves to a literal label.
+
 It is also possible to create labels without emitting a JUMPDEST instruction by prefixing
 the label name with the dot (.) character. While dotted labels are not valid for use as an
 argument to JUMP, they can be used with PUSH to measure code offsets.
@@ -336,9 +339,7 @@ the macro has no arguments, you can also leave the parentheses off.
 
 When defining (local) labels within instruction macros, they will only be visible within
 the macro. There is no way to refer to a local macro label from the outside, though you
-can pass references to such internal labels into another macro. The example below
-illustrates this, and also shows that in order to jump to a label argument within a macro,
-you must use explicit PUSH and JUMP.
+can pass references to such internal labels into another macro.
 
     #define %read_input(numBytes) {
         calldatasize            ; [size]
@@ -362,8 +363,7 @@ you must use explicit PUSH and JUMP.
 
     #define %jump_if_not(label) {
         iszero                  ; [cond]
-        push $label             ; [l, cond]
-        jumpi                   ; []
+        jumpi $label            ; []
     }
 
 ### #include

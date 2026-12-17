@@ -80,6 +80,17 @@ func SimpleExprMacroDef(doc *Document, name string, body Expr) *ExpressionMacroD
 	}
 }
 
+// StartPosition returns the position of the left-most token of an expression.
+func StartPosition(e Expr) Position {
+	for {
+		bin, ok := e.(*BinaryExpr)
+		if !ok {
+			return e.Position()
+		}
+		e = bin.Left
+	}
+}
+
 // MakeNumber creates a number literal with the given value.
 func MakeNumber(v *lzint.Value) *LiteralExpr {
 	return &LiteralExpr{

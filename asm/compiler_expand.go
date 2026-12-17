@@ -17,11 +17,14 @@
 package asm
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/fjl/geas/internal/ast"
 	"github.com/fjl/geas/internal/evm"
+	"github.com/fjl/geas/internal/printer"
 )
 
 // expand appends a list of AST instructions to the program.
@@ -42,6 +45,10 @@ func (c *Compiler) expand(doc *ast.Document, prog *compilerProg) {
 		err := st.expand(c, doc, prog)
 		if err != nil {
 			c.errors.AddAt(astSt, err)
+			var ne *notedError
+			if errors.As(err, &ne) {
+				c.errors.Add(ne.note)
+			}
 			continue
 		}
 	}
@@ -159,14 +166,15 @@ func (prog *compilerProg) resolveOp(op string) (*evm.Op, error) {
 	return nil, fmt.Errorf("%w %s", ecUnknownOpcode, op)
 }
 
-// validateJumpArg checks that argument to JUMP is a defined label.
+// validateJumpArg checks that argument to JUMP is a defined label. The argument can also
+// be a macro parameter which ultimately resolves to a label literal.
 func (c *Compiler) validateJumpArg(prog *compilerProg, doc *ast.Document, arg ast.Expr) error {
 	if arg == nil {
 		return nil // no argument is fine.
 	}
-	lref, ok := arg.(*ast.LabelRefExpr)
-	if !ok {
-		return ecJumpNeedsLiteralLabel
+	lref, doc, err := resolveJumpArg(prog.cur, doc, arg)
+	if err != nil {
+		return err
 	}
 	if lref.Dotted {
 		return fmt.Errorf("%w %v", ecJumpToDottedLabel, lref)
@@ -180,6 +188,57 @@ func (c *Compiler) validateJumpArg(prog *compilerProg, doc *ast.Document, arg as
 		return fmt.Errorf("%w %v", ecJumpToDottedLabel, lref)
 	}
 	return nil
+}
+
+// resolveJumpArg follows a chain of instruction macro parameters to the label
+// reference they stand for. It returns the label and the document in which it
+// must be looked up.
+func resolveJumpArg(s *compilerSection, doc *ast.Document, arg ast.Expr) (*ast.LabelRefExpr, *ast.Document, error) {
+	jumpArg := arg
+	var lastVar *ast.VariableExpr
+	for {
+		v, ok := arg.(*ast.VariableExpr)
+		if !ok {
+			break
+		}
+		lastVar = v
+		a := s.macroArgs
+		if a == nil {
+			return nil, nil, fmt.Errorf("%w $%s", ecUndefinedVariable, v.Ident)
+		}
+		i := slices.Index(a.def.Params, v.Ident)
+		if i == -1 {
+			return nil, nil, fmt.Errorf("%w $%s", ecUndefinedVariable, v.Ident)
+		}
+		arg, s = a.args[i], a.callsite
+		doc = s.doc
+	}
+
+	lref, ok := arg.(*ast.LabelRefExpr)
+	if !ok {
+		err := fmt.Errorf("JUMP argument %s is not a label", exprString(jumpArg))
+		if lastVar == nil {
+			return nil, nil, err
+		}
+		return nil, nil, &notedError{
+			err: err,
+			note: &positionNote{
+				pos: ast.StartPosition(arg),
+				str: fmt.Sprintf("%s passed as argument $%s is not a literal label", exprString(arg), lastVar.Ident),
+			},
+		}
+	}
+	return lref, doc, nil
+}
+
+// exprString formats an expression as source text.
+func exprString(e ast.Expr) string {
+	var p printer.Printer
+	var sb strings.Builder
+	if err := p.Expr(&sb, e); err != nil {
+		return fmt.Sprintf("<%v>", err)
+	}
+	return sb.String()
 }
 
 // expand appends the output of an instruction macro call to the program.

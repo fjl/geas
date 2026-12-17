@@ -1165,7 +1165,138 @@ jump-with-expression-argument:
       JUMP 1 + 2
   output:
     errors:
-      - ':1:0: JUMP argument must be literal label'
+      - ':1:0: JUMP argument 1 + 2 is not a label'
+
+jump-variable-label:
+  input:
+    code: |
+      #define %jumpTo(dest) {
+        jump $dest
+      }
+      %jumpTo(@label)
+      label:
+  output:
+    bytecode: "6003 56 5b"
+
+jump-variable-label-chain:
+  input:
+    code: |
+      #define %inner(b) {
+        jumpi $b
+      }
+      #define %outer(a) {
+        %inner($a)
+      }
+      push 1
+      %outer(@label)
+      label:
+  output:
+    bytecode: "6001 6005 57 5b"
+
+jump-variable-label-in-macro:
+  # The label passed by %outer is defined in the body of %outer.
+  input:
+    code: |
+      #define %inner(b) {
+        jump $b
+      }
+      #define %outer() {
+        %inner(@label)
+        label:
+      }
+      %outer()
+  output:
+    bytecode: "6003 56 5b"
+
+jump-variable-label-undefined:
+  input:
+    code: |
+      #define %jumpTo(dest) {
+        jump $dest
+      }
+      %jumpTo(@wrong)
+      right: stop
+  output:
+    errors:
+      - ':2:2: JUMP to undefined label @wrong'
+
+jump-variable-label-dotted:
+  input:
+    code: |
+      #define %jumpTo(dest) {
+        jump $dest
+      }
+      %jumpTo(@.wrong)
+      .wrong: stop
+  output:
+    errors:
+      - ':2:2: JUMP to dotted label @.wrong'
+
+jump-variable-expression:
+  input:
+    code: |
+      #define %jumpTo(dest) {
+        jump $dest
+      }
+      %jumpTo(@label + 1)
+      label:
+  output:
+    errors:
+      - ':2:2: JUMP argument $dest is not a label'
+      - ':4:9: note: @label + 1 passed as argument $dest is not a literal label'
+
+jump-variable-chain-expression:
+  input:
+    code: |
+      #define %inner(b) {
+        jump $b
+      }
+      #define %outer(a) {
+        %inner($a + 1)
+      }
+      %outer(@label)
+      label:
+  output:
+    errors:
+      - ':2:2: JUMP argument $b is not a label'
+      - ':5:10: note: $a + 1 passed as argument $b is not a literal label'
+
+jump-variable-expression-in-include:
+  input:
+    code: |
+      #include "inc.eas"
+    files:
+      inc.eas: |
+        #define %jumpTo(dest) {
+          jump $dest
+        }
+        push 1
+        %jumpTo((@label))
+        label:
+  output:
+    errors:
+      - 'inc.eas:2:2: JUMP argument $dest is not a label'
+      - 'inc.eas:5:8: note: (@label) passed as argument $dest is not a literal label'
+
+jump-variable-undefined:
+  input:
+    code: |
+      #define %jumpTo(dest) {
+        jump $other
+      }
+      %jumpTo(@label)
+      label:
+  output:
+    errors:
+      - ':2:2: undefined macro parameter $other'
+
+jump-variable-toplevel:
+  input:
+    code: |
+      jump $x
+  output:
+    errors:
+      - ':1:0: undefined macro parameter $x'
 
 jump-without-argument:
   input:
