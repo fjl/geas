@@ -361,7 +361,7 @@ var oplist = []*Op{
 	{Name: "LOG4", Code: 0xa4, in: stack{"memOffset", "length", "topic1", "topic2", "topic3", "topic4"}},
 
 	// EIP-8141 Frame Transaction
-	{Name: "APPROVE", Code: 0xaa, in: stack{"scope"}},
+	{Name: "APPROVE", Code: 0xaa, in: stack{"scope"}, Term: true},
 	{Name: "TXPARAM", Code: 0xb0, in: stack{"param"}, out: stack{"value"}},
 	{Name: "FRAMEDATALOAD", Code: 0xb1, in: stack{"offset", "frameIndex"}, out: stack{"word"}},
 	{Name: "FRAMEDATACOPY", Code: 0xb2, in: stack{"memOffset", "dataOffset", "length", "frameIndex"}},
