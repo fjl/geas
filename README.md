@@ -292,12 +292,17 @@ argument. Use it to ensure the byte length and checksum of addresses are correct
 
     #define otherContract = address(0x658bdf435d810c91414ec09147daa6db62406379)
 
-`filebytes()`, `hexfilebytes()` read files and return their content as bytes.
-`filebytes` returns the bytes as-is, `hexfilebytes()` decodes the file as hex.
+`hexdecode()` decodes a hex string. This macro mostly exists for embedding hex-encoded files.
+Note this does not work with hexadecimal number literals!
+
+    #bytes hexdecode("a3241f")
+    #bytes hexdecode(readfile("files/bytes.hex"))
+
+`readfile()` reads a file and returns its content as bytes.
 The input filename is resolved relative to the file where the macro is called,
 i.e. using the same rules as `#include`.
 
-    #bytes filebytes("image.png")
+    #bytes readfile("image.png")
 
 `assemble()` runs the assembler on another file, and returns the bytecode. See further
 down for additional information.
