@@ -45,8 +45,8 @@ func init() {
 	builtinMacros["keccak256"] = keccak256Macro
 	builtinMacros["sha256"] = sha256Macro
 	builtinMacros["assemble"] = assembleMacro
-	builtinMacros["filebytes"] = filebytesMacro
-	builtinMacros["hexfilebytes"] = hexfilebytesMacro
+	builtinMacros["readfile"] = readfileMacro
+	builtinMacros["hexdecode"] = hexdecodeMacro
 }
 
 type builtinMacroFn func(*evaluator, *evalEnvironment, *ast.MacroCallExpr) (*lzint.Value, error)
@@ -218,7 +218,7 @@ func assembleMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr) 
 	return v, nil
 }
 
-func filebytesMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr) (*lzint.Value, error) {
+func readfileMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr) (*lzint.Value, error) {
 	if err := checkArgCount(call, 1); err != nil {
 		return nil, err
 	}
@@ -244,14 +244,13 @@ func filebytesMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr)
 	return entry.content, nil
 }
 
-func hexfilebytesMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr) (*lzint.Value, error) {
-	v, err := filebytesMacro(e, env, call)
-	if err != nil {
+func hexdecodeMacro(e *evaluator, env *evalEnvironment, call *ast.MacroCallExpr) (*lzint.Value, error) {
+	if err := checkArgCount(call, 1); err != nil {
 		return nil, err
 	}
-	hexBytes, err := v.Bytes()
+	hexBytes, err := e.evalAsBytes(call.Args[0], env)
 	if err != nil {
-		panic("BUG: builtin filebytes() returned non-bytes result")
+		return nil, err
 	}
 	dec := make([]byte, hex.DecodedLen(len(hexBytes)))
 	if _, err := hex.Decode(dec, hexBytes); err != nil {
